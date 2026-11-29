@@ -8,42 +8,18 @@
           "Type": "River",
           "Data": {
             "FlowIn": 2,
-            "FlowOut": 1,
+            "FlowOut": 3,
             "End": 1
-          }
-        }
-      ]
-    },
-    {
-      "Fills": [
-        {
-          "Type": "River",
-          "Data": {
-            "FlowIn": 0,
-            "FlowOut": 1,
-            "End": 0
-          }
-        },
-        {
-          "Type": "Exit",
-          "Data": {}
-        }
-      ]
-    },
-    {
-      "Fills": [
-        {
-          "Type": "River",
-          "Data": {
-            "FlowIn": 0,
-            "FlowOut": 1,
-            "End": 0
           }
         },
         {
           "Type": "Swamp",
           "Data": {}
-        },
+        }
+      ]
+    },
+    {
+      "Fills": [
         {
           "Type": "Key",
           "Data": {
@@ -55,10 +31,100 @@
     {
       "Fills": [
         {
+          "Type": "Exit",
+          "Data": {}
+        }
+      ]
+    },
+    {
+      "Fills": [
+        {
+          "Type": "Portal",
+          "Data": {
+            "Num": 2
+          }
+        }
+      ]
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": [
+        {
           "Type": "River",
           "Data": {
-            "FlowIn": 0,
-            "FlowOut": 2,
+            "FlowIn": 2,
+            "FlowOut": 3,
+            "End": 0
+          }
+        },
+        {
+          "Type": "Portal",
+          "Data": {
+            "Num": 1
+          }
+        }
+      ]
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": [
+        {
+          "Type": "Swamp",
+          "Data": {}
+        },
+        {
+          "Type": "Dragon",
+          "Data": {}
+        }
+      ]
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": []
+    },
+    {
+      "Fills": [
+        {
+          "Type": "River",
+          "Data": {
+            "FlowIn": 2,
+            "FlowOut": 0,
             "End": 2
           }
         }
@@ -85,62 +151,6 @@
     },
     {
       "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": []
-    },
-    {
-      "Fills": [
-        {
-          "Type": "RubberRoom",
-          "Data": {}
-        }
-      ]
     },
     {
       "Fills": []
