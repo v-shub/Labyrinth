@@ -1,11 +1,9 @@
+using System.IO;
 using UnityEngine;
 
-/// <summary>
-/// Точка сборки игры: создаёт Map, PlayerState, GameContext,
-/// TurnController и подписывается на запросы UI.
-/// </summary>
 public class GameBootstrap : MonoBehaviour
 {
+    [Header("Резервная карта (если SelectedMapPath не задан)")]
     [SerializeField] private TextAsset mapJson;
 
     [SerializeField] private DragonChoiceUI dragonChoiceUI;
@@ -13,9 +11,7 @@ public class GameBootstrap : MonoBehaviour
     [SerializeField] private HudController hud;
 
     [Header("End game")]
-    [Tooltip("Задержка перед выходом из сцены после победы/поражения, сек.")]
     [SerializeField] private float endGameDelay = 3f;
-    [Tooltip("Загрузчик сцены для выхода после победы/поражения.")]
     [SerializeField] private SceneLoader sceneLoader;
 
     public TurnController Turns { get; private set; }
@@ -26,7 +22,7 @@ public class GameBootstrap : MonoBehaviour
 
     private void Awake()
     {
-        Map map = Map.LoadFromJson(FileFromTextAsset(mapJson));
+        Map map = LoadSelectedMap();
 
         GameLaunchArgs.Consume(out int pNum, out int sRow, out int sCol);
         var player = new PlayerState(pNum, sRow, sCol);
@@ -42,7 +38,6 @@ public class GameBootstrap : MonoBehaviour
         Context.DragonFightHandler = req =>
             dragonFightUI.Show(req, fight => Context.OnDragonFight(req.Row, req.Col, fight));
 
-        // Общий обработчик завершения хода и разрешения выбора дракона.
         System.Action renderAndHistory = () =>
         {
             hud.ShowTurnMessages(Context.Messages);
@@ -59,39 +54,54 @@ public class GameBootstrap : MonoBehaviour
         Context.OnTurnCompleted = renderAndHistory;
         Context.OnDragonResolved = renderAndHistory;
 
-        // Победа: сообщение добавляется после «Вы нашли выход.»,
-        // затем через задержку — выход из сцены.
         Context.OnWin = () =>
         {
             Context.AddMessage("Вы победили!");
             StartCoroutine(ExitAfterDelay());
         };
 
-        // Поражение: сообщение уже добавлено в GameContext.Lose(),
-        // здесь только запускаем задержку выхода из сцены.
-        Context.OnLose = () =>
-        {
-            StartCoroutine(ExitAfterDelay());
-        };
+        Context.OnLose = () => StartCoroutine(ExitAfterDelay());
 
-        // Старт игры: сразу применяем эффекты стартовой клетки.
         Turns.StartGame();
+    }
+
+    private Map LoadSelectedMap()
+    {
+        // 1) Пытаемся взять выбранную карту
+        string path = PlayerPrefs.GetString("SelectedMapPath", "");
+        if (!string.IsNullOrEmpty(path) && File.Exists(path))
+        {
+            try { return Map.LoadFromJson(path); }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"Ошибка чтения выбранной карты: {ex.Message}. Используем резервную.");
+            }
+        }
+
+        // 2) Fallback: карта по умолчанию
+        string defaultPath = Path.Combine(MapStorage.MapsDirectory, MapStorage.DefaultMapName);
+        if (File.Exists(defaultPath))
+        {
+            try { return Map.LoadFromJson(defaultPath); }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"Ошибка чтения карты по умолчанию: {ex.Message}. Используем TextAsset.");
+            }
+        }
+
+        // 3) Крайний fallback: TextAsset из инспектора
+        if (mapJson != null)
+            return Map.LoadFromJsonString(mapJson.text);
+
+        throw new System.InvalidOperationException(
+            "Не удалось загрузить ни одну карту: нет SelectedMapPath, нет _default_map.json, не назначен mapJson.");
     }
 
     private System.Collections.IEnumerator ExitAfterDelay()
     {
         yield return new WaitForSeconds(endGameDelay);
 
-        if (sceneLoader != null)
-            sceneLoader.LoadScene();
-        else
-            UnityEngine.SceneManagement.SceneManager.LoadScene(0);
-    }
-
-    private static string FileFromTextAsset(TextAsset ta)
-    {
-        string path = System.IO.Path.Combine(Application.persistentDataPath, ta.name + ".json");
-        System.IO.File.WriteAllText(path, ta.text);
-        return path;
+        if (sceneLoader != null) sceneLoader.LoadScene();
+        else UnityEngine.SceneManagement.SceneManager.LoadScene(0);
     }
 }

@@ -762,7 +762,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 334416898252104609, guid: 27b7e57af8c3e7646945cbc6cfdebfc4, type: 3}
       propertyPath: sceneName
-      value: MapInfo
+      value: MapList
       objectReference: {fileID: 0}
     - target: {fileID: 2936327321449563732, guid: 27b7e57af8c3e7646945cbc6cfdebfc4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -806,7 +806,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8487405766014896778, guid: 27b7e57af8c3e7646945cbc6cfdebfc4, type: 3}
       propertyPath: m_Name
-      value: MapInfoSceneLoader
+      value: MapListSceneLoader
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

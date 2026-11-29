@@ -14,10 +14,6 @@ public class FillCountBinding
 
 public class MapInfo : MonoBehaviour
 {
-    [Header("Источник карты")]
-    [Tooltip("Имя файла в Application.dataPath. Пусто — map.json.")]
-    [SerializeField] private string mapFileName = "map.json";
-
     [Header("Метаданные карты")]
     [SerializeField] private TMP_Text nameText;
     [SerializeField] private TMP_Text descriptionText;
@@ -34,12 +30,13 @@ public class MapInfo : MonoBehaviour
     {
         try
         {
-            string path = Path.Combine(Application.dataPath,
-                string.IsNullOrEmpty(mapFileName) ? "map.json" : mapFileName);
+            string path = PlayerPrefs.GetString("SelectedMapPath", "");
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                path = Path.Combine(MapStorage.MapsDirectory, MapStorage.DefaultMapName);
 
             if (!File.Exists(path))
             {
-                Debug.LogError($"[MapStatsView] Файл не найден: {path}");
+                Debug.LogError($"[MapInfo] Файл не найден: {path}");
                 return;
             }
 
@@ -48,7 +45,7 @@ public class MapInfo : MonoBehaviour
         }
         catch (Exception ex)
         {
-            Debug.LogError($"[MapStatsView] Ошибка загрузки карты: {ex.Message}");
+            Debug.LogError($"[MapInfo] Ошибка загрузки карты: {ex.Message}");
         }
     }
 

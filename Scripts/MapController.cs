@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using TMPro;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,23 +15,13 @@ public class MapController : MonoBehaviour
     [SerializeField] private FillPalette fillPalette;
 
     [Header("Clear")]
-    [Tooltip("Перезагружать сцену при очистке карты. " +
-             "Для сцены-редактора карты — самый простой и надёжный способ.")]
     [SerializeField] private bool clearByReloadingScene = true;
 
-    [Header("Load")]
-    [Tooltip("Имя файла в Application.dataPath. Пусто — map.json.")]
-    [SerializeField] private string mapFileName = "map.json";
-
     [Header("Метаданные (UI)")]
-    [Tooltip("Поле ввода названия карты. Character Limit рекомендуется = 64.")]
     [SerializeField] private TMP_InputField nameInput;
-
-    [Tooltip("Поле ввода описания карты. Line Type = Multi Line Newline, Character Limit = 512.")]
     [SerializeField] private TMP_InputField descriptionInput;
 
     [Header("Сообщения")]
-    [Tooltip("Компонент, который показывает сообщения об ошибках/успехе на сцене.")]
     [SerializeField] private MessageView messageView;
 
     private Map _map;
@@ -46,6 +35,17 @@ public class MapController : MonoBehaviour
     {
         if (gridGenerator == null)
             gridGenerator = FindFirstObjectByType<GridGenerator>();
+    }
+
+    void Start()
+    {
+        // Если пришли из сцены выбора карты с намерением «загрузить» — грузим.
+        if (PlayerPrefs.GetInt("PendingMapLoad", 0) == 1)
+        {
+            PlayerPrefs.DeleteKey("PendingMapLoad");
+            PlayerPrefs.Save();
+            LoadMap();
+        }
     }
 
     private void EnsureMap()
@@ -139,7 +139,6 @@ public class MapController : MonoBehaviour
                 for (int x = 0; x < w; x++)
                     gridGenerator.Cells[x, y]?.ClearAll();
 
-            // Метаданные тоже сбрасываем — карта пустая, значит и название/описание неактуальны.
             _map.SetMetadata(string.Empty, string.Empty);
             if (nameInput != null) nameInput.text = string.Empty;
             if (descriptionInput != null) descriptionInput.text = string.Empty;
@@ -160,42 +159,41 @@ public class MapController : MonoBehaviour
         {
             EnsureMap();
 
-            // 1) Забираем введённые значения (Trim — чтобы JSON был аккуратным).
-            //    Политика «сколько максимум» и «можно ли пустое» — в MapValidator.
             var name = nameInput != null ? nameInput.text?.Trim() : null;
             var desc = descriptionInput != null ? descriptionInput.text?.Trim() : null;
             _map.SetMetadata(name, desc);
 
-            // 2) Валидация — включая метаданные.
-            try
+            try { MapValidator.Validate(_map); }
+            catch (MapValidationException ex) { ShowError(ex.Message); return; }
+
+            string selectedPath = PlayerPrefs.GetString("SelectedMapPath", "");
+
+            // 1) Перезапись существующей пользовательской карты
+            if (!string.IsNullOrEmpty(selectedPath) && File.Exists(selectedPath)
+                && !MapStorage.IsDefaultMap(selectedPath))
             {
-                MapValidator.Validate(_map);
-            }
-            catch (MapValidationException ex)
-            {
-                ShowError(ex.Message);
+                MapStorage.OverwriteMap(selectedPath, _map.ToJson());
+                ShowSuccess($"Карта сохранена: {Path.GetFileName(selectedPath)}");
                 return;
             }
 
-            // 3) Сохранение.
-            string path = Path.Combine(Application.dataPath, ResolveFileName());
-            try
+            // 2) Создание новой карты
+            if (!MapStorage.CanAddMap())
             {
-                _map.SaveToJson(path);
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                AssetDatabase.Refresh();
-            }
-            catch (Exception ex)
-            {
-                ShowError($"Не удалось записать файл: {ex.Message}");
+                ShowError($"Достигнут лимит карт ({MapStorage.MaxMaps}).");
                 return;
             }
 
-            ShowSuccess($"Карта сохранена: {path}");
+            string baseName = string.IsNullOrEmpty(name) ? "map" : name;
+            string savedPath = MapStorage.SaveMapJson(baseName, _map.ToJson());
+
+            PlayerPrefs.SetString("SelectedMapPath", savedPath);
+            PlayerPrefs.Save();
+
+            ShowSuccess($"Создана новая карта: {Path.GetFileName(savedPath)}");
         }
         catch (Exception ex)
         {
-            // Страховка от любых неожиданных исключений — вылета быть не должно.
             ShowError($"Ошибка сохранения: {ex.Message}");
         }
     }
@@ -206,7 +204,10 @@ public class MapController : MonoBehaviour
     {
         try
         {
-            string path = Path.Combine(Application.dataPath, ResolveFileName());
+            string path = PlayerPrefs.GetString("SelectedMapPath", "");
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                path = Path.Combine(MapStorage.MapsDirectory, MapStorage.DefaultMapName);
+
             if (!File.Exists(path))
             {
                 ShowError($"Файл не найден: {path}");
@@ -214,21 +215,10 @@ public class MapController : MonoBehaviour
             }
 
             Map loaded;
-            try
-            {
-                loaded = Map.LoadFromJson(path);
-            }
-            catch (Exception ex)
-            {
-                ShowError($"Ошибка чтения карты: {ex.Message}");
-                return;
-            }
+            try { loaded = Map.LoadFromJson(path); }
+            catch (Exception ex) { ShowError($"Ошибка чтения карты: {ex.Message}"); return; }
 
-            if (loaded == null)
-            {
-                ShowError("Не удалось загрузить карту (loaded == null).");
-                return;
-            }
+            if (loaded == null) { ShowError("Не удалось загрузить карту."); return; }
 
             if (gridGenerator.Cells == null) gridGenerator.Generate();
             int sceneCols = gridGenerator.Cells.GetLength(0);
@@ -246,29 +236,17 @@ public class MapController : MonoBehaviour
                 return;
             }
 
-            // Валидируем до применения, чтобы не портить текущее состояние.
-            try
-            {
-                MapValidator.Validate(loaded);
-            }
-            catch (MapValidationException ex)
-            {
-                ShowError(ex.Message);
-                return;
-            }
+            try { MapValidator.Validate(loaded); }
+            catch (MapValidationException ex) { ShowError(ex.Message); return; }
 
-            // --- Применение ---
             try
             {
-                // Чистим сцену.
                 for (int y = 0; y < sceneRows; y++)
                     for (int x = 0; x < sceneCols; x++)
                         gridGenerator.Cells[x, y]?.ClearAll();
 
-                // Только теперь присваиваем _map.
                 _map = loaded;
 
-                // Заполняем визуал/логику из loaded.
                 for (int y = 0; y < sceneRows; y++)
                 {
                     for (int x = 0; x < sceneCols; x++)
@@ -276,26 +254,22 @@ public class MapController : MonoBehaviour
                         var cell = gridGenerator.Cells[x, y];
                         if (cell == null) continue;
 
-                        var container = loaded[y, x]; // индексатор безопаснее прямого доступа к Cells
-
+                        var container = loaded[y, x];
                         foreach (var fill in container.Fills)
                         {
                             if (fill == null) continue;
-
                             var sprite = fillPalette.ResolveSprite(fill);
                             if (sprite == null)
                                 Debug.LogWarning($"Нет спрайта для {fill.FillType?.Name} в ({y},{x})");
-
                             cell.AddFill(fill, sprite);
                         }
                     }
                 }
 
-                // Синхронизируем UI с загруженной картой.
                 if (nameInput != null) nameInput.text = loaded.Name ?? string.Empty;
                 if (descriptionInput != null) descriptionInput.text = loaded.Description ?? string.Empty;
 
-                ShowSuccess($"Карта загружена: {path}");
+                ShowSuccess($"Карта загружена: {Path.GetFileName(path)}");
             }
             catch (Exception ex)
             {
@@ -307,7 +281,4 @@ public class MapController : MonoBehaviour
             ShowError($"Ошибка загрузки: {ex.Message}");
         }
     }
-
-    private string ResolveFileName()
-        => string.IsNullOrEmpty(mapFileName) ? "map.json" : mapFileName;
 }

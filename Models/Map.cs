@@ -59,15 +59,22 @@ public class Map
             throw new Exception("Попытка изменить несуществующую ячейку");
     }
 
+    // ---------- Сериализация ----------
+
+    public string ToJson()
+        => JsonConvert.SerializeObject(this, Formatting.Indented);
+
     public void SaveToJson(string filePath)
-    {
-        string json = JsonConvert.SerializeObject(this, Formatting.Indented);
-        File.WriteAllText(filePath, json);
-    }
+        => File.WriteAllText(filePath, ToJson());
 
     public static Map LoadFromJson(string filePath)
+        => LoadFromJsonString(File.ReadAllText(filePath));
+
+    public static Map LoadFromJsonString(string json)
     {
-        string json = File.ReadAllText(filePath);
+        if (string.IsNullOrEmpty(json))
+            throw new JsonSerializationException("Пустая строка JSON.");
+
         var map = JsonConvert.DeserializeObject<Map>(json);
         if (map == null)
             throw new JsonSerializationException("Не удалось десериализовать Map (null).");
