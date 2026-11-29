@@ -17,6 +17,9 @@ public class HudController : MonoBehaviour
     public void AppendHistory(string entry)
     {
         historyText.text += (historyText.text.Length > 0 ? "\n" : "") + entry;
+        historyText.ForceMeshUpdate();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(historyText.rectTransform.parent as RectTransform);
+
         Canvas.ForceUpdateCanvases();
         historyScroll.verticalNormalizedPosition = 0f;
     }
