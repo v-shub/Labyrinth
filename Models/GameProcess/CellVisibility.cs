@@ -10,10 +10,9 @@ public static class CellVisibility
 
         switch (fill)
         {
-            // Чужой ключ не виден. Свой — виден только пока не подобран.
+            // Чужой ключ не виден.
             case Key k:
                 if (k.PlayerNum != p.PlayerNum) return false;
-                if (p.HasKey) return false;
                 return true;
 
             // Выход виден только при наличии своего ключа.
