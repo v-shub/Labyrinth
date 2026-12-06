@@ -28,7 +28,7 @@ public class GameCell : MonoBehaviour
 
         var fills = new List<FillWithSprite>(allFills.Count);
         foreach (var f in allFills)
-            fills.Add(new FillWithSprite(f, palette.ResolveSprite(f)));
+            fills.Add(new FillWithSprite(f, palette.ResolveSprite(f, ignoreRiverDirection: true)));
 
         var layers = GameCellVisualBuilder.Build(fills, ctx, revealRubberOnExit);
 

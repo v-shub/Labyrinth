@@ -33,15 +33,16 @@ public class FillPalette : ScriptableObject
 
     /// <summary>
     /// Возвращает спрайт для конкретного наполнения.
-    /// Для River — через RiverView.GetSprite (зависит от FlowIn/FlowOut).
+    /// Для River — через RiverView.GetSprite (зависит от FlowIn/FlowOut),
+    /// если ignoreRiverDirection == false. Иначе — FillViewBase.Sprite.
     /// Для остальных — FillViewBase.Sprite.
     /// </summary>
-    public Sprite ResolveSprite(ICellFill fill)
+    public Sprite ResolveSprite(ICellFill fill, bool ignoreRiverDirection = false)
     {
         if (fill == null) return null;
         EnsureLookup();
 
-        if (fill is River river)
+        if (fill is River river && !ignoreRiverDirection)
         {
             if (_byType.TryGetValue(typeof(River), out var rv) && rv is RiverView riverView)
                 return riverView.GetSprite(river);

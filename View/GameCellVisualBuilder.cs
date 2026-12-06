@@ -11,25 +11,6 @@ using System.Collections.Generic;
 /// </summary>
 public static class GameCellVisualBuilder
 {
-    private static readonly Type[] FullAlwaysOrder =
-    {
-        typeof(Swamp),
-        typeof(River),
-        typeof(RubberRoom),
-        typeof(Portal),
-        typeof(Dragon)
-    };
-
-    private static readonly Type[] ItemOrder = { typeof(Exit), typeof(Sword), typeof(Key) };
-
-    private static readonly LayerMode[] CornerCycle =
-    {
-        LayerMode.CornerTopRight,
-        LayerMode.CornerTopLeft,
-        LayerMode.CornerBottomRight,
-        LayerMode.CornerBottomLeft
-    };
-
     public static List<CellLayer> Build(
         IReadOnlyList<FillWithSprite> fills,
         GameContext ctx,
@@ -38,12 +19,7 @@ public static class GameCellVisualBuilder
         var result = new List<CellLayer>(4);
         if (fills == null || fills.Count == 0) return result;
 
-        var byType = new Dictionary<Type, FillWithSprite>(fills.Count);
-        foreach (var f in fills)
-        {
-            if (f.Fill?.FillType == null) continue;
-            if (!byType.ContainsKey(f.Fill.FillType)) byType[f.Fill.FillType] = f;
-        }
+        var byType = CellVisualCommon.BuildByType(fills);
 
         // Болото-режим: из клетки видно только болото.
         if (ctx.SwampPhase != SwampPhase.None)
@@ -55,7 +31,7 @@ public static class GameCellVisualBuilder
 
         bool hasBlocker = false;
 
-        foreach (var t in FullAlwaysOrder)
+        foreach (var t in CellVisualCommon.FullAlwaysOrder)
         {
             if (!byType.TryGetValue(t, out var f)) continue;
 
@@ -69,12 +45,12 @@ public static class GameCellVisualBuilder
 
             result.Add(new CellLayer(f.Fill, f.Sprite, LayerMode.Full, 0, null));
 
-            if (t == typeof(RubberRoom) || t == typeof(Portal) || t == typeof(Dragon))
+            if (CellVisualCommon.IsBlocker(t))
                 hasBlocker = true;
         }
 
         var items = new List<FillWithSprite>(3);
-        foreach (var t in ItemOrder)
+        foreach (var t in CellVisualCommon.ItemOrder)
         {
             if (!byType.TryGetValue(t, out var f)) continue;
             if (!CellVisibility.IsVisibleToPlayer(f.Fill, ctx)) continue;
@@ -86,14 +62,14 @@ public static class GameCellVisualBuilder
         {
             for (int i = 0; i < items.Count; i++)
                 result.Add(new CellLayer(items[i].Fill, items[i].Sprite,
-                    CornerCycle[i % CornerCycle.Length], 0, null));
+                    CellVisualCommon.CornerCycle[i % CellVisualCommon.CornerCycle.Length], 0, null));
         }
         else
         {
             result.Add(new CellLayer(items[0].Fill, items[0].Sprite, LayerMode.Full, 0, null));
             for (int i = 1; i < items.Count; i++)
                 result.Add(new CellLayer(items[i].Fill, items[i].Sprite,
-                    CornerCycle[i % CornerCycle.Length], 0, null));
+                    CellVisualCommon.CornerCycle[i % CellVisualCommon.CornerCycle.Length], 0, null));
         }
 
         return result;
