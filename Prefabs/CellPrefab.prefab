@@ -126,12 +126,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cell
   layersRoot: {fileID: 8512253602871061346}
-  cornerScale: 0.45
-  cornerPadding: 2
-  digitFont: {fileID: 0}
-  digitColor: {r: 0, g: 0, b: 0, a: 1}
-  digitScale: 0.25
-  digitPadding: {x: 4, y: 4}
+  cornerScale: 0.5
+  cornerPadding: 1
+  digitFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  digitColor: {r: 1, g: 0, b: 0, a: 1}
+  digitScale: 0.4
+  digitPadding: {x: 2, y: 2}
+  digitOutlineWidth: 0.2
+  digitOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+  labelColor: {r: 1, g: 0.013207495, b: 0.013207495, a: 1}
+  labelScale: 0.5
+  labelPadding: {x: 2, y: 2}
+  labelOutlineWidth: 0.2
+  labelOutlineColor: {r: 1, g: 1, b: 1, a: 1}
+  dragCanvas: {fileID: 0}
+  dragGhostSize: 64
 --- !u!1 &5593238482839188899
 GameObject:
   m_ObjectHideFlags: 0

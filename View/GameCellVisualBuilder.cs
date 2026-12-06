@@ -7,7 +7,8 @@ using System.Collections.Generic;
 ///  - номера порталов/ключей не рисуются;
 ///  - направление реки не рисуется;
 ///  - выход/резинка/болото скрыты по правилам осведомлённости;
-///  - резинка может быть показана эфемерно (revealRubberOnExit).
+///  - резинка может быть показана эфемерно (revealRubberOnExit);
+///  - и/у рисуются в левом нижнем углу (LabelCorner).
 /// </summary>
 public static class GameCellVisualBuilder
 {
@@ -43,7 +44,10 @@ public static class GameCellVisualBuilder
 
             if (!visible) continue;
 
-            result.Add(new CellLayer(f.Fill, f.Sprite, LayerMode.Full, 0, null));
+            // Номер в игровой сцене не передаём — только метку и/у.
+            result.Add(new CellLayer(f.Fill, f.Sprite, LayerMode.Full,
+                0,
+                CellVisualCommon.LabelOf(f.Fill)));
 
             if (CellVisualCommon.IsBlocker(t))
                 hasBlocker = true;
@@ -58,18 +62,30 @@ public static class GameCellVisualBuilder
         }
         if (items.Count == 0) return result;
 
+        // Предметы в углах — только верхние углы (максимум 2).
+        var corners = CellVisualCommon.ItemCornerCycle;
+
         if (hasBlocker)
         {
+            // Все предметы — в верхних углах, начиная с верхнего правого.
             for (int i = 0; i < items.Count; i++)
                 result.Add(new CellLayer(items[i].Fill, items[i].Sprite,
-                    CellVisualCommon.CornerCycle[i % CellVisualCommon.CornerCycle.Length], 0, null));
+                    corners[i % corners.Length],
+                    0,
+                    CellVisualCommon.LabelOf(items[i].Fill)));
         }
         else
         {
-            result.Add(new CellLayer(items[0].Fill, items[0].Sprite, LayerMode.Full, 0, null));
+            // Первый предмет — на всю клетку, остальные (макс. 2) — в верхних углах.
+            result.Add(new CellLayer(items[0].Fill, items[0].Sprite, LayerMode.Full,
+                0,
+                CellVisualCommon.LabelOf(items[0].Fill)));
+
             for (int i = 1; i < items.Count; i++)
                 result.Add(new CellLayer(items[i].Fill, items[i].Sprite,
-                    CellVisualCommon.CornerCycle[i % CellVisualCommon.CornerCycle.Length], 0, null));
+                    corners[(i - 1) % corners.Length],
+                    0,
+                    CellVisualCommon.LabelOf(items[i].Fill)));
         }
 
         return result;

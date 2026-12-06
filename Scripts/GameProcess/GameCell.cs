@@ -1,9 +1,10 @@
 ﻿using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Визуал текущей клетки игрока. Без drag&drop и без номеров/подписей.
+/// Визуал текущей клетки игрока. Без drag&drop и без номеров, только метки и/у.
 /// </summary>
 public class GameCell : MonoBehaviour
 {
@@ -13,6 +14,14 @@ public class GameCell : MonoBehaviour
     [Header("Corner layout")]
     [SerializeField] private float cornerScale = 0.45f;
     [SerializeField] private float cornerPadding = 2f;
+
+    [Header("River end label")]
+    [SerializeField] private TMP_FontAsset labelFont;
+    [SerializeField] private Color labelColor = new Color(0.95f, 0.15f, 0.15f);
+    [SerializeField] private float labelScale = 0.55f;
+    [SerializeField] private Vector2 labelPadding = new(4f, 4f);
+    [SerializeField] private float labelOutlineWidth = 0.3f;
+    [SerializeField] private Color labelOutlineColor = Color.black;
 
     public void Render(CellContainer cell, GameContext ctx, int row, int col, bool revealRubberOnExit)
     {
@@ -47,7 +56,12 @@ public class GameCell : MonoBehaviour
         img.raycastTarget = false;
         img.preserveAspect = true;
 
-        ApplyLayout(go.GetComponent<RectTransform>(), layer.Mode);
+        var rt = go.GetComponent<RectTransform>();
+        ApplyLayout(rt, layer.Mode);
+
+        // В игровой сцене номер не рисуем — только метку и/у (левый нижний угол).
+        if (!string.IsNullOrEmpty(layer.Label))
+            BuildLabel(rt, layer.Label);
     }
 
     private void ApplyLayout(RectTransform rt, LayerMode mode)
@@ -76,6 +90,30 @@ public class GameCell : MonoBehaviour
         rt.sizeDelta = size;
         var dir = new Vector2(anchor.x == 1 ? -1 : 1, anchor.y == 1 ? -1 : 1);
         rt.anchoredPosition = dir * cornerPadding;
+    }
+
+    private void BuildLabel(RectTransform parent, string label)
+    {
+        var go = new GameObject("RiverEndLabel", typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0, 0);   // левый нижний
+        rt.pivot = new Vector2(0, 0);
+        rt.sizeDelta = new Vector2(parent.rect.width * 0.5f, parent.rect.width * 0.5f);
+        rt.anchoredPosition = new Vector2(labelPadding.x, labelPadding.y);
+
+        var tmp = go.AddComponent<TextMeshProUGUI>();
+        tmp.text = label;
+        tmp.alignment = TextAlignmentOptions.BottomLeft;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.raycastTarget = false;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = labelColor;
+        tmp.fontSize = parent.rect.width * labelScale;
+        tmp.outlineWidth = labelOutlineWidth;
+        tmp.outlineColor = labelOutlineColor;
+        if (labelFont != null) tmp.font = labelFont;
     }
 
     private void ClearVisual()

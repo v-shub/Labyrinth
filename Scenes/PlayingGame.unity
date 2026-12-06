@@ -4991,6 +4991,12 @@ MonoBehaviour:
   palette: {fileID: 11400000, guid: 8891cf10a25fa644d82be52b8dbc3630, type: 2}
   cornerScale: 0.25
   cornerPadding: 2
+  labelFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  labelColor: {r: 0.95, g: 0.15, b: 0.15, a: 1}
+  labelScale: 0.3
+  labelPadding: {x: 4, y: 4}
+  labelOutlineWidth: 0.3
+  labelOutlineColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &1258030592
 GameObject:
   m_ObjectHideFlags: 0

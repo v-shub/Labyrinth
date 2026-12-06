@@ -12,9 +12,18 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
 
     [Header("Number badge")]
     [SerializeField] private TMP_FontAsset digitFont;
-    [SerializeField] private Color digitColor = Color.white;
-    [SerializeField] private float digitScale = 0.25f;
+    [SerializeField] private Color digitColor = new Color(0.85f, 0.1f, 0.1f);
+    [SerializeField] private float digitScale = 0.4f;
     [SerializeField] private Vector2 digitPadding = new(4f, 4f);
+    [SerializeField] private float digitOutlineWidth = 0.25f;
+    [SerializeField] private Color digitOutlineColor = Color.black;
+
+    [Header("River end label")]
+    [SerializeField] private Color labelColor = new Color(0.95f, 0.15f, 0.15f);
+    [SerializeField] private float labelScale = 0.55f;
+    [SerializeField] private Vector2 labelPadding = new(4f, 4f);
+    [SerializeField] private float labelOutlineWidth = 0.3f;
+    [SerializeField] private Color labelOutlineColor = Color.black;
 
     [Header("Drag")]
     [SerializeField] private Canvas dragCanvas;
@@ -42,10 +51,7 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         _fills.Add(new FillWithSprite(fill, sprite));
         RebuildVisual();
     }
-    /// <summary>
-    /// Заменяет спрайт уже добавленного наполнения (например, после смены FlowIn/FlowOut у River).
-    /// Если такого наполнения нет — ничего не делает.
-    /// </summary>
+
     public void ReplaceSprite(ICellFill fill, Sprite sprite)
     {
         for (int i = 0; i < _fills.Count; i++)
@@ -58,10 +64,7 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
             }
         }
     }
-    /// <summary>
-    /// Возвращает визуально верхний слой — последний в порядке отрисовки CellVisualBuilder.
-    /// Это и есть "обратный порядок размещения из CellVisualBuilder".
-    /// </summary>
+
     public FillWithSprite? GetTopVisualFill()
     {
         if (_fills.Count == 0) return null;
@@ -69,8 +72,7 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         var layers = CellVisualBuilder.Build(_fills);
         if (layers.Count == 0) return null;
 
-        var topLayer = layers[layers.Count - 1]; // верхний визуально
-        // Находим соответствующий FillWithSprite по ссылке на Fill.
+        var topLayer = layers[layers.Count - 1];
         for (int i = 0; i < _fills.Count; i++)
             if (ReferenceEquals(_fills[i].Fill, topLayer.Fill))
                 return _fills[i];
@@ -78,9 +80,6 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         return null;
     }
 
-    /// <summary>
-    /// Удаляет визуально верхний слой (последний по CellVisualBuilder).
-    /// </summary>
     public FillWithSprite? RemoveTopFill()
     {
         var top = GetTopVisualFill();
@@ -99,8 +98,6 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
     }
 
     public void RefreshVisual() => RebuildVisual();
-
-    // ---------- Drag ----------
 
     public void OnBeginDrag(PointerEventData eventData)
     {
@@ -138,11 +135,9 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         var hit = eventData.pointerCurrentRaycast.gameObject;
         var target = hit != null ? hit.GetComponentInParent<Cell>() : null;
 
-        // Верхний визуально слой (по CellVisualBuilder), а не _fills[^1].
         var top = GetTopVisualFill();
         if (!top.HasValue) return;
 
-        // 1) Вынесли за пределы карты — удаление + пересчёт номеров.
         if (target == null)
         {
             RemoveTopFill();
@@ -152,19 +147,16 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
             return;
         }
 
-        // 2) Отпустили на ту же клетку — ничего.
         if (target == this) return;
 
-        // 3) Перенос на другую клетку. Номер сохраняется.
         var container = mapController.Map[target.Y, target.X];
 
         if (!container.CanAdd(top.Value.Fill))
         {
             Debug.LogWarning($"Перенос невозможен: конфликт в ({target.Y},{target.X})");
-            return; // верхний остался в исходной клетке
+            return;
         }
 
-        // Убираем из источника (логика + визуал).
         RemoveTopFill();
         mapController.RemoveFill(this, top.Value.Fill);
 
@@ -174,7 +166,6 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         }
         else
         {
-            // Откат.
             mapController.TryPlace(this.Y, this.X, top.Value.Fill);
             AddFill(top.Value.Fill, top.Value.Sprite);
         }
@@ -189,8 +180,6 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
             canvas, e.position, e.pressEventCamera, out var local);
         _dragGhost.transform.localPosition = local;
     }
-
-    // ---------- Визуал ----------
 
     private void ClearVisual()
     {
@@ -217,9 +206,13 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
             var rt = go.GetComponent<RectTransform>();
             ApplyLayout(rt, layer.Mode);
 
+            // Номер привязан к своему слою: у ключа в верхнем углу —
+            // в правом нижнем углу этого углового прямоугольника.
             if (layer.Number > 0)
                 BuildNumber(rt, layer.Number);
-            else if (!string.IsNullOrEmpty(layer.Label))
+
+            // Метка и/у — у реки (Full), в левом нижнем углу её слоя.
+            if (!string.IsNullOrEmpty(layer.Label))
                 BuildLabel(rt, layer.Label);
         }
     }
@@ -258,7 +251,7 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         go.transform.SetParent(parent, false);
 
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(1, 0);
+        rt.anchorMin = rt.anchorMax = new Vector2(1, 0);   // правый нижний (слоя)
         rt.pivot = new Vector2(1, 0);
         rt.sizeDelta = new Vector2(parent.rect.width * 0.6f, parent.rect.width * 0.4f);
         rt.anchoredPosition = new Vector2(-digitPadding.x, digitPadding.y);
@@ -268,31 +261,40 @@ public class Cell : MonoBehaviour, IDropHandler, IBeginDragHandler, IDragHandler
         tmp.alignment = TextAlignmentOptions.BottomRight;
         tmp.enableWordWrapping = false;
         tmp.raycastTarget = false;
+        tmp.fontStyle = FontStyles.Bold;
         tmp.color = digitColor;
         tmp.fontSize = parent.rect.width * digitScale;
+        tmp.outlineWidth = digitOutlineWidth;
+        tmp.outlineColor = digitOutlineColor;
         if (digitFont != null) tmp.font = digitFont;
     }
+
     private void BuildLabel(RectTransform parent, string label)
     {
         var go = new GameObject("RiverEndLabel", typeof(RectTransform));
         go.transform.SetParent(parent, false);
 
         var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(1, 0); // правый нижний угол
-        rt.pivot = new Vector2(1, 0);
+        rt.anchorMin = rt.anchorMax = new Vector2(0, 0);   // левый нижний (слоя)
+        rt.pivot = new Vector2(0, 0);
         rt.sizeDelta = new Vector2(parent.rect.width * 0.5f, parent.rect.width * 0.5f);
-        rt.anchoredPosition = new Vector2(-digitPadding.x, digitPadding.y);
+        rt.anchoredPosition = new Vector2(labelPadding.x, labelPadding.y);
 
         var tmp = go.AddComponent<TextMeshProUGUI>();
         tmp.text = label;
-        tmp.alignment = TextAlignmentOptions.BottomRight;
+        tmp.alignment = TextAlignmentOptions.BottomLeft;
         tmp.enableWordWrapping = false;
         tmp.raycastTarget = false;
-        tmp.color = digitColor;
-        tmp.fontSize = parent.rect.width * 0.5f; // крупнее цифр
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.color = labelColor;
+        tmp.fontSize = parent.rect.width * labelScale;
+        tmp.outlineWidth = labelOutlineWidth;
+        tmp.outlineColor = labelOutlineColor;
         if (digitFont != null) tmp.font = digitFont;
     }
+
     public void OnDrop(PointerEventData eventData) { }
+
     public void ClearAll()
     {
         _fills.Clear();
