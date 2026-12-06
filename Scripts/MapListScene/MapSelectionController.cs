@@ -14,7 +14,9 @@ public class MapSelectionController : MonoBehaviour
     [SerializeField] private Transform listContainer;
     [SerializeField] private GameObject mapItemPrefab;
     [SerializeField] private Button importButton;
-    [SerializeField] private TextMeshProUGUI messageText;
+
+    [Header("Сообщения")]
+    [SerializeField] private MessageView messageView;
 
     [Header("Сцены")]
     [Tooltip("Сцена с MapController (редактор). Если вернулись сюда — ставим PendingMapLoad и возвращаемся.")]
@@ -46,6 +48,13 @@ public class MapSelectionController : MonoBehaviour
 
         foreach (var path in paths)
         {
+            // Пропускаем карты, которые не проходят валидацию
+            if (!TryValidateMapFile(path, out string error))
+            {
+                Debug.LogWarning($"Карта пропущена ({Path.GetFileName(path)}): {error}");
+                continue;
+            }
+
             var go = Instantiate(mapItemPrefab, listContainer);
             var item = go.GetComponent<MapItemUI>();
 
@@ -58,6 +67,37 @@ public class MapSelectionController : MonoBehaviour
         }
 
         importButton.interactable = MapStorage.CanAddMap();
+    }
+
+    /// <summary>
+    /// Загружает карту и прогоняет через MapValidator.
+    /// Возвращает false, если файл нечитаем или не проходит правила.
+    /// </summary>
+    private bool TryValidateMapFile(string path, out string error)
+    {
+        error = null;
+        try
+        {
+            var map = Map.LoadFromJson(path);
+            if (map == null)
+            {
+                error = "не удалось прочитать карту";
+                return false;
+            }
+
+            MapValidator.Validate(map);
+            return true;
+        }
+        catch (MapValidationException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+        catch (System.Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
     }
 
     private void OnSelectMap(string path)
@@ -90,7 +130,7 @@ public class MapSelectionController : MonoBehaviour
     {
         if (!MapStorage.CanAddMap())
         {
-            ShowMessage($"Достигнут лимит карт ({MapStorage.MaxMaps}).");
+            ShowError($"Достигнут лимит карт ({MapStorage.MaxMaps}).");
             return;
         }
 
@@ -102,19 +142,31 @@ public class MapSelectionController : MonoBehaviour
                 string selectedPath = paths[0];
                 byte[] data = File.ReadAllBytes(selectedPath);
 
+                // Парсим и валидируем ДО сохранения в хранилище
+                Map imported;
                 try
                 {
-                    Map.LoadFromJsonString(System.Text.Encoding.UTF8.GetString(data));
+                    imported = Map.LoadFromJsonString(System.Text.Encoding.UTF8.GetString(data));
                 }
                 catch (System.Exception ex)
                 {
-                    ShowMessage($"Файл не является корректной картой: {ex.Message}");
+                    ShowError($"Файл не является корректной картой: {ex.Message}");
+                    return;
+                }
+
+                try
+                {
+                    MapValidator.Validate(imported);
+                }
+                catch (MapValidationException ex)
+                {
+                    ShowError($"Карта не прошла проверку: {ex.Message}");
                     return;
                 }
 
                 string savedPath = MapStorage.SaveImportedMap(
                     Path.GetFileName(selectedPath), data);
-                ShowMessage($"Импортировано: {Path.GetFileName(savedPath)}");
+                ShowSuccess($"Импортировано: {Path.GetFileName(savedPath)}");
                 RefreshList();
             },
             () => { },
@@ -134,7 +186,7 @@ public class MapSelectionController : MonoBehaviour
             {
                 if (paths == null || paths.Length == 0) return;
                 File.WriteAllBytes(paths[0], data);
-                ShowMessage($"Экспортировано: {Path.GetFileName(paths[0])}");
+                ShowSuccess($"Экспортировано: {Path.GetFileName(paths[0])}");
             },
             () => { },
             FileBrowser.PickMode.Files,
@@ -149,7 +201,7 @@ public class MapSelectionController : MonoBehaviour
     {
         if (MapStorage.DeleteMap(path))
         {
-            ShowMessage($"Удалено: {Path.GetFileName(path)}");
+            ShowSuccess($"Удалено: {Path.GetFileName(path)}");
 
             string selected = PlayerPrefs.GetString("SelectedMapPath", "");
             if (selected == path)
@@ -160,11 +212,23 @@ public class MapSelectionController : MonoBehaviour
 
             RefreshList();
         }
+        else
+        {
+            ShowError($"Не удалось удалить: {Path.GetFileName(path)}");
+        }
     }
 
-    private void ShowMessage(string msg)
+    // ---------- Сообщения ----------
+
+    private void ShowError(string message)
     {
-        if (messageText != null) messageText.text = msg;
-        Debug.Log(msg);
+        Debug.LogError(message);
+        if (messageView != null) messageView.ShowError(message);
+    }
+
+    private void ShowSuccess(string message)
+    {
+        Debug.Log(message);
+        if (messageView != null) messageView.ShowSuccess(message);
     }
 }

@@ -163,6 +163,8 @@ public class MapController : MonoBehaviour
             var desc = descriptionInput != null ? descriptionInput.text?.Trim() : null;
             _map.SetMetadata(name, desc);
 
+            // Валидация при сохранении остаётся: защищает от записи некорректного
+            // состояния, которое пользователь мог создать в редакторе.
             try { MapValidator.Validate(_map); }
             catch (MapValidationException ex) { ShowError(ex.Message); return; }
 
@@ -236,8 +238,8 @@ public class MapController : MonoBehaviour
                 return;
             }
 
-            try { MapValidator.Validate(loaded); }
-            catch (MapValidationException ex) { ShowError(ex.Message); return; }
+            // Валидация убрана: карта уже проверена в MapSelectionController
+            // (при импорте и при построении списка). Здесь только применяем.
 
             try
             {
